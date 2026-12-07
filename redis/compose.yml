@@ -1,0 +1,37 @@
+x-redis: &redis
+  image: redis:7.4.12
+  network_mode: host
+  environment:
+    REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+  configs:
+    - source: redis-config
+      target: /etc/redis.conf
+
+services:
+  redis-primary:
+    <<: *redis
+    command: ["redis-server", "/etc/redis.conf", "--port", "6379"]
+    volumes:
+      - primary-data:/data
+
+  redis-replica:
+    <<: *redis
+    command: ["redis-server", "/etc/redis.conf", "--port", "6380"]
+    volumes:
+      - replica-data:/data
+configs:
+  redis-config:
+    content: |
+      bind 127.0.0.1 ${REDIS_VM_IP:?set REDIS_VM_IP in .env}
+      dir /data
+      cluster-enabled yes
+      cluster-config-file nodes.conf
+      cluster-node-timeout 5000
+      cluster-announce-ip ${REDIS_VM_IP}
+      appendonly yes
+      requirepass ${REDIS_PASSWORD}
+      masterauth ${REDIS_PASSWORD}
+
+volumes:
+  primary-data:
+  replica-data:
